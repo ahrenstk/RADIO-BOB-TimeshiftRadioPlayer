@@ -528,7 +528,9 @@ SOFTWARE.
                     <select id="stationSelect" class="station-select" translate="no"></select>
                 </div>
                 <button id="startBtn" class="btn"></button>
-                <audio id="liveAudio" style="display: none" preload="none"></audio>
+                <audio id="liveAudioA" style="display: none" preload="none" crossorigin="anonymous"></audio>
+                <audio id="liveAudioB" style="display: none" preload="none" crossorigin="anonymous"></audio>
+
                 <div class="split-btn-container">
                     <button id="rewindBtn" class="btn" disabled><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 19 2 12 11 5 11 19"></polygon><polygon points="22 19 13 12 22 5 22 19"></polygon></svg></button>
                     <button id="skipBtn" class="btn" disabled><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"></polygon><polygon points="14 4 24 12 14 20 14 4"></polygon></svg></button>
@@ -951,7 +953,6 @@ SOFTWARE.
 						    { name: "Woman of Rock", url: "https://streams.radiobob.de/womenofrock/mp3-128/streams.radiobob.de/" },
 						    { name: "Woodstock", url: "https://streams.radiobob.de/woodstock/mp3-128/streams.radiobob.de/" },
 						];
-				
 			
                     this.dynamicUrls = {
 			            dynamic_one: {
@@ -1005,8 +1006,8 @@ SOFTWARE.
 				    if (selected?.url && this.dynamicUrls[selected.url]) {
 				        const targetUrl = this.getLiveUrl(selected.url);
 				        const absoluteTargetUrl = new URL(targetUrl, window.location.href).href;
-				        const absoluteCurrentUrl = this.ui.els.liveAudio.src ? new URL(this.ui.els.liveAudio.src, window.location.href).href : '';
-				
+				        const currentSrc = this.ui.currentLiveAudio ? this.ui.currentLiveAudio.src : '';
+				        const absoluteCurrentUrl = currentSrc ? new URL(currentSrc, window.location.href).href : '';
 				
 				        if (absoluteTargetUrl !== absoluteCurrentUrl) {
 				            this.ui.switchLiveStreamTo(targetUrl);
@@ -1031,21 +1032,9 @@ SOFTWARE.
 				    if (!stream) return "";
 				
 				    const minute = new Date().getMinutes();
-				    const switchMinutes = [3, 27, 33, 57];
-				    let activeIndex = -1;
-				    
-				    for (let i = 0; i < switchMinutes.length; i++) {
-				        if (minute >= switchMinutes[i]) {
-				            activeIndex = i;
-				        }
-				    }
-				    
-				    if (activeIndex === -1) {
-				        activeIndex = switchMinutes.length - 1;
-				    }
-				    const isPrimary = (activeIndex % 2 === 0);
+				    const isPrimary = (minute >= 3 && minute < 27) || (minute >= 33 && minute < 57);
 				    return isPrimary ? stream.primary : stream.secondary;
-				}			    
+				}		    
 			    
 
 			    startWatchdog() {
@@ -1264,24 +1253,61 @@ SOFTWARE.
 			        this.state = app.state;
 			        this.els = {};
 			        this.isLiveSwitching = false;
-			        this.targetLiveVolume = 1.0;
-                    this.fadeInterval = null;
+			        this.activeLiveAudioKey = 'A';
+			        this.liveSafetyTimeout = null;
+			        this.lastLiveSwitchAttempt = 0;
+			
+			        // Web Audio Routing für Live-Elemente
+			        this.liveNodes = null;
 			
 			        this.icons = {
 			            play: `<svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>`,
 			            pause: `<svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>`,
-			
 			        };
 			    }
+			
+			    async initLiveAudioNodes() {
+			        if (this.liveNodes) return;
+			        await this.app.player.initAudioContext();
+			        const ctx = this.app.player.audioCtx;
+			        const mainGain = this.app.player.gainNode;
+			        if (!ctx || !mainGain) return;
+			
+			        // Erstelle Gain-Nodes für Kanal A und B und verbinde sie mit der Master-GainNode
+			        const gainA = ctx.createGain();
+			        const gainB = ctx.createGain();
+			        gainA.gain.setValueAtTime(0, ctx.currentTime);
+			        gainB.gain.setValueAtTime(0, ctx.currentTime);
+			
+			        const sourceA = ctx.createMediaElementSource(this.els.liveAudioA);
+			        const sourceB = ctx.createMediaElementSource(this.els.liveAudioB);
+			
+			        sourceA.connect(gainA);
+			        gainA.connect(mainGain);
+			
+			        sourceB.connect(gainB);
+			        gainB.connect(mainGain);
+			
+			        this.liveNodes = { gainA, gainB, sourceA, sourceB };
+			    }
+			
+			    get currentLiveGain() {
+			        return this.activeLiveAudioKey === 'A' ? this.liveNodes?.gainA : this.liveNodes?.gainB;
+			    }
+			
+			    get nextLiveGain() {
+			        return this.activeLiveAudioKey === 'A' ? this.liveNodes?.gainB : this.liveNodes?.gainA;
+			    }
+			
 			    
 			    
 			    collectElements() {
-			        const ids = [
-			            "statusDisplay", "bufferIcon", "rewind-bar-fg", "buffer-bar-fg", 
-			            "liveStationSelect", "stationSelect", "liveAudio", "liveBtn", "startBtn",
-			            "stopSwitch", "rewindBtn", "skipBtn", "rewindBtn2", "skipBtn2", 
-			            "volumeSlider", "sleepTimerSlider"
-			        ];
+                    const ids = [
+                        "statusDisplay", "bufferIcon", "rewind-bar-fg", "buffer-bar-fg", 
+                        "liveStationSelect", "stationSelect", "liveAudioA", "liveAudioB", "liveBtn", "startBtn",
+                        "stopSwitch", "rewindBtn", "skipBtn", "rewindBtn2", "skipBtn2", 
+                        "volumeSlider", "sleepTimerSlider"
+                    ];
 			        ids.forEach(id => this.els[id] = document.getElementById(id));
 			        this.els.switchContainer = document.querySelector(".switch-container");
 			        this.els.switchButton = this.els.switchContainer.querySelector('.switch-button');
@@ -1312,6 +1338,14 @@ SOFTWARE.
 				    }
 				}
 
+			    get currentLiveAudio() {
+			        return this.activeLiveAudioKey === 'A' ? this.els.liveAudioA : this.els.liveAudioB;
+			    }
+			
+			    get nextLiveAudio() {
+			        return this.activeLiveAudioKey === 'A' ? this.els.liveAudioB : this.els.liveAudioA;
+			    }
+			
 
 			    async initStations() {
 			        this.app.stations.forEach((station, index) => {
@@ -1390,11 +1424,19 @@ SOFTWARE.
 				        e.preventDefault();
 				        e.returnValue = true;
 				    };
-				    this._onVisibilityChange = () => {
-				        if ((this.state.isPlaying || this.state.isLiveMode) && document.visibilityState === 'visible') {
-				            this.app.requestWakeLock();
-				        }
-				    };
+
+					this._onVisibilityChange = () => {
+					    if (document.visibilityState === 'visible') {
+					        if (this.state.isPlaying || this.state.isLiveMode) {
+					            this.app.requestWakeLock();
+					        }
+					        if (this.state.isLiveMode) {
+					            this.app.checkLiveStreamSwitch();
+					        }
+					    }
+					};
+
+
 				    this._onGestureStart = (e) => {
 				        e.preventDefault();
 				    };
@@ -1411,23 +1453,6 @@ SOFTWARE.
 				    document.addEventListener('touchend', this._onTouchEnd);
 				    document.addEventListener('touchcancel', this._onTouchEnd);
 
-                    this.els.liveAudio.addEventListener('loadedmetadata', () => {
-					    if (!this.isLiveSwitching) return;
-					    
-					    this.els.liveAudio.play()
-					        .then(() => {
-					            this.isLiveSwitching = false;
-					        })
-					        .catch(() => {
-					            this.isLiveSwitching = false;
-					        });
-					});
-					
-				    this.els.liveAudio.addEventListener('error', () => {
-				        if (!this.isLiveSwitching) return;
-				        this.isLiveSwitching = false;
-				    });
-				
 				    this.els.startBtn.closest('.player-card').addEventListener('touchstart', (e) => {
 				        const btn = e.target.closest('.btn');
 				        if (btn && !btn.disabled) {
@@ -1508,28 +1533,30 @@ SOFTWARE.
 			    }
 			    
 			    
-			    async handleLiveStationChange(e) {
-					const idx = parseInt(e.target.value, 10);
-					    const station = this.app.livestations[idx];
-					    if (station) {
-					        await this.app.chunkDB.setSetting("selectedLiveStationName", station.name);
-					    }
-			        if (this.state.isLiveMode) {
-			            this.stopLiveMode();
-			            this.startLiveMode();
-			        }
-			    }
+				async handleLiveStationChange(e) {
+				    const idx = parseInt(e.target.value, 10);
+				    const station = this.app.livestations[idx];
+				    if (station) {
+				        await this.app.chunkDB.setSetting("selectedLiveStationName", station.name);
+				    }
+				    if (this.state.isLiveMode) {
+				        this.stopLiveMode();
+				        this.startLiveMode();
+				    }
+				}
 			
 			
-			    handleVolumeChange(e) {
-			        const volume = e.target.value;
-			        const linearVolume = volume / 100;
-			        const finalGain = this.getPerceivedGain(linearVolume);
-			        
-			        if (this.state.isLiveMode) this.els.liveAudio.volume = finalGain;
-			        if (this.app.player.gainNode) this.app.player.gainNode.gain.setValueAtTime(finalGain, this.app.player.audioCtx.currentTime);
-			        e.target.style.background = `linear-gradient(to right, var(--clr-light) ${volume}%, var(--bg-inactive) ${volume}%)`;
-			    }
+				handleVolumeChange(e) {
+				    const volume = e.target.value;
+				    const linearVolume = volume / 100;
+				    const finalGain = this.getPerceivedGain(linearVolume);
+				
+				    if (this.app.player.gainNode && this.app.player.audioCtx) {
+				        this.app.player.gainNode.gain.setValueAtTime(finalGain, this.app.player.audioCtx.currentTime);
+				    }
+				    e.target.style.background = `linear-gradient(to right, var(--clr-light) ${volume}%, var(--bg-inactive) ${volume}%)`;
+				}
+				
 			
 			
 			    handleSleepTimerChange(e) {
@@ -1539,90 +1566,192 @@ SOFTWARE.
 			        this.state.sleepTimerEndTime = minutes > 0 ? Date.now() + minutes * 60000 : null;
 			    }
 			    
-			    
-			    startLiveMode() {
-			        if (this.state.isLiveMode) return;
-			        this.app.player.pause();
-			
-			        const selected = this.app.livestations[this.els.liveStationSelect.value];
-			        let url = selected.url;
-			        if (this.app.dynamicUrls[url]) {
-			            url = this.app.getLiveUrl(url);
-			        }
-			
-			        this.els.liveAudio.src = url;
-			        this.els.liveAudio.load();
-			        this.els.liveAudio.play().catch(()=>{});
-			        this.state.isLiveMode = true;
-			        
-			        this.updateMediaSession(selected.name, "Live Radio Stream");
-			        this.update();
-			    }
 
-
-				stopLiveMode() {
-				    if (!this.state.isLiveMode) return; 
-				    this.state.isLiveMode = false;
-				    if (!this.isLiveSwitching) {
-				        this.isLiveSwitching = false;
+				async startLiveMode() {
+				    if (this.state.isLiveMode) return;
+				    this.app.player.pause();
+				
+				    await this.initLiveAudioNodes();
+				    const ctx = this.app.player.audioCtx;
+				    if (ctx && ctx.state === "suspended") {
+				        await ctx.resume().catch(() => {});
 				    }
 				
-				    this.#cancelActiveLiveSwitch();
+				    const selected = this.app.livestations[this.els.liveStationSelect.value];
+				    let url = selected.url;
+				    if (this.app.dynamicUrls[url]) {
+				        url = this.app.getLiveUrl(url);
+				    }
+				
+				    const audio = this.currentLiveAudio;
+				    audio.src = url;
+				    audio.load();
+				
+				    // Lautstärke im Audio-Tag bleibt fix auf 1; Pegel steuern die GainNodes
+				    audio.volume = 1;
+				    if (this.currentLiveGain && ctx) {
+				        this.currentLiveGain.gain.cancelScheduledValues(ctx.currentTime);
+				        this.currentLiveGain.gain.setValueAtTime(1.0, ctx.currentTime);
+				    }
+				    if (this.nextLiveGain && ctx) {
+				        this.nextLiveGain.gain.cancelScheduledValues(ctx.currentTime);
+				        this.nextLiveGain.gain.setValueAtTime(0.0, ctx.currentTime);
+				    }
+				
+				    audio.play().catch(() => {});
 				    
-				    const audio = this.els.liveAudio;
+				    this.state.isLiveMode = true;
+				    this.app.requestWakeLock();
+				    this.updateMediaSession(selected.name, "Live Radio Stream");
+				    this.update();
+				}
+				
+				#stopAudioElement(audio) {
+				    if (!audio) return;
 				    audio.pause();
 				    audio.src = "";
 				    audio.removeAttribute('src');
-				    try {
-				        audio.load();
-				    } catch(e) {}
-				    
+				    try { audio.load(); } catch (e) {}
+				}
+				
+				#cancelActiveLiveSwitch() {
+				    this.isLiveSwitching = false;
+				    if (this.liveSafetyTimeout) {
+				        clearTimeout(this.liveSafetyTimeout);
+				        this.liveSafetyTimeout = null;
+				    }
+				}
+				
+				async stopLiveMode() {
+				    if (!this.state.isLiveMode) return;
+				    this.state.isLiveMode = false;
+				    this.#cancelActiveLiveSwitch();
+				
+				    const ctx = this.app.player.audioCtx;
+				    // Sanftes Microfade (70 ms) gegen Lautsprecherknacken
+				    if (ctx && this.liveNodes && ctx.state === "running") {
+				        const now = ctx.currentTime;
+				        const microFade = 0.07;
+				        
+				        this.liveNodes.gainA.gain.cancelScheduledValues(now);
+				        this.liveNodes.gainA.gain.setValueAtTime(this.liveNodes.gainA.gain.value, now);
+				        this.liveNodes.gainA.gain.linearRampToValueAtTime(0.0001, now + microFade);
+				
+				        this.liveNodes.gainB.gain.cancelScheduledValues(now);
+				        this.liveNodes.gainB.gain.setValueAtTime(this.liveNodes.gainB.gain.value, now);
+				        this.liveNodes.gainB.gain.linearRampToValueAtTime(0.0001, now + microFade);
+				
+				        await new Promise(resolve => setTimeout(resolve, microFade * 1000));
+				    }
+				
+				    this.#stopAudioElement(this.els.liveAudioA);
+				    this.#stopAudioElement(this.els.liveAudioB);
+				
 				    this.update();
 				}
 				
 				
-				#cancelActiveLiveSwitch() {
-				    this.isLiveSwitching = false;
-				    const audio = this.els.liveAudio;
-				    if (this.activeLiveSwitch) {
-				        const s = this.activeLiveSwitch;
-				        if (s.safetyTimeout) clearTimeout(s.safetyTimeout);
-				        if (s.fadeInterval) clearInterval(s.fadeInterval);
-				        
-				        if (s.onMetadataLoaded) audio.removeEventListener('loadedmetadata', s.onMetadataLoaded);
-				        if (s.onSwitchError) audio.removeEventListener('error', s.onSwitchError);
-				        
-				        this.activeLiveSwitch = null;
-				    }
-				}
-
-
 				async switchLiveStreamTo(url) {
-				    if (!url || !this.state.isLiveMode) return;
+				    if (!url || !this.state.isLiveMode || this.isLiveSwitching) return;
+				    if (Date.now() - this.lastLiveSwitchAttempt < 4000) return;
+				
+					await this.initLiveAudioNodes();
+					const ctx = this.app.player.audioCtx;
+					if (!ctx) return;
 
+					if (ctx.state === "suspended") {
+					    try {
+					        await ctx.resume();
+					    } catch (e) {
+					    }
+					}
+
+				    const currentAudio = this.currentLiveAudio;
+				    const nextAudio = this.nextLiveAudio;
+				    const currentGain = this.currentLiveGain;
+				    const nextGain = this.nextLiveGain;
+				
 				    const absoluteTargetUrl = new URL(url, window.location.href).href;
-				    const absoluteCurrentUrl = this.els.liveAudio.src ? new URL(this.els.liveAudio.src, window.location.href).href : '';
-
+				    const absoluteCurrentUrl = currentAudio.src ? new URL(currentAudio.src, window.location.href).href : '';
 				    if (absoluteTargetUrl === absoluteCurrentUrl) return;
-				    
+				
+				    this.#cancelActiveLiveSwitch();
 				    this.isLiveSwitching = true;
-				    const wasPlayingBeforeSwitch = !this.els.liveAudio.paused;
-				    
-				    this.stopLiveMode();
-				    await new Promise(resolve => setTimeout(resolve, 250));
-				    
-				    this.state.isLiveMode = false;
-				    if (wasPlayingBeforeSwitch) {
-				        this.startLiveMode();
-				    } else {
-				        const selected = this.app.livestations[this.els.liveStationSelect.value];
-				        this.els.liveAudio.src = url;
-				        this.els.liveAudio.load();
-				        this.state.isLiveMode = true;
-				        this.update();
-				    }
-				    this.isLiveSwitching = false;
+				    this.lastLiveSwitchAttempt = Date.now();
+				
+				    nextAudio.volume = 1;
+				    nextGain.gain.cancelScheduledValues(ctx.currentTime);
+				    nextGain.gain.setValueAtTime(0, ctx.currentTime);
+				
+				    nextAudio.src = url;
+				    nextAudio.load();
+				
+				    let isTriggered = false;
+				
+				    const cleanupListeners = () => {
+				        nextAudio.removeEventListener('canplay', onReady);
+				        nextAudio.removeEventListener('error', onReady);
+				        if (this.liveSafetyTimeout) {
+				            clearTimeout(this.liveSafetyTimeout);
+				            this.liveSafetyTimeout = null;
+				        }
+				    };
+				
+				    const doCrossfade = () => {
+				        if (!this.state.isLiveMode || !this.isLiveSwitching) return;
+				
+				        nextAudio.play().then(() => {
+				            if (!this.state.isLiveMode || !this.isLiveSwitching) {
+				                this.#stopAudioElement(nextAudio);
+				                return;
+				            }
+				
+							const fadeDuration = 0.6;
+							const now = ctx.currentTime;
+
+							const curveLength = 32;
+							const cosCurve = new Float32Array(curveLength);
+							const sinCurve = new Float32Array(curveLength);
+							for (let i = 0; i < curveLength; i++) {
+							    const x = i / (curveLength - 1);
+							    cosCurve[i] = Math.cos(x * 0.5 * Math.PI);
+							    sinCurve[i] = Math.sin(x * 0.5 * Math.PI);
+							}
+							
+							currentGain.gain.cancelScheduledValues(now);
+							currentGain.gain.setValueCurveAtTime(cosCurve, now, fadeDuration);
+							
+							nextGain.gain.cancelScheduledValues(now);
+							nextGain.gain.setValueCurveAtTime(sinCurve, now, fadeDuration);
+							
+				
+				            setTimeout(() => {
+				                if (!this.isLiveSwitching) return;
+				                this.#stopAudioElement(currentAudio);
+				                this.activeLiveAudioKey = (this.activeLiveAudioKey === 'A') ? 'B' : 'A';
+				                this.isLiveSwitching = false;
+				                this.update();
+				            }, fadeDuration * 1000);
+				
+				        }).catch(() => {
+				            this.#stopAudioElement(nextAudio);
+				            this.isLiveSwitching = false;
+				            this.update();
+				        });
+				    };
+				
+				    const onReady = () => {
+				        if (isTriggered) return;
+				        isTriggered = true;
+				        cleanupListeners();
+				        doCrossfade();
+				    };
+				
+				    this.liveSafetyTimeout = setTimeout(onReady, 3500);
+				    nextAudio.addEventListener('canplay', onReady, { once: true });
+				    nextAudio.addEventListener('error', onReady, { once: true });
 				}
+				
 
 
 
@@ -1836,8 +1965,8 @@ SOFTWARE.
 			                const setHandler = (action, handler) => {
 			                    try { navigator.mediaSession.setActionHandler(action, handler); } catch (e) {}
 			                };
-			                setHandler('play', () => this.state.isLiveMode ? this.els.liveAudio.play().catch(()=>{}) : this.app.player.play());
-			                setHandler('pause', () => this.state.isLiveMode ? this.els.liveAudio.pause() : this.app.player.pause());
+                            setHandler('play', () => this.state.isLiveMode ? this.currentLiveAudio.play().catch(() => {}) : this.app.player.play());
+                            setHandler('pause', () => this.state.isLiveMode ? this.currentLiveAudio.pause() : this.app.player.pause());
 			                setHandler('stop', () => this.state.isLiveMode ? this.stopLiveMode() : this.app.toggleNetworkFreeze());
 			            } catch (e) {}
 			        }
@@ -1943,7 +2072,7 @@ SOFTWARE.
 			    
 			    
 				ensureConnection() {
-				    if (this.state.isStopped || this.state.isNetworkFrozen) return;
+				    if (this.state.isStopped || this.state.isNetworkFrozen || this.state.isLiveMode) return;
 				    
 				    const stalled = Date.now() - this.state.lastDataTime > 10000;
 				    const idle = !this.state.isConnected && !this.state.isConnecting;
