@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = 'RADIO-BOB-TimeshiftRadioPlayer-v2026-11-25';
+const VERSION = 'RADIO-BOB-TimeshiftRadioPlayer-v2026-12-09';
 const CACHE_STATIC = VERSION + '-static';
 
 const ASSETS_TO_CACHE = [
