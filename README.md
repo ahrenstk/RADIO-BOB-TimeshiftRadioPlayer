@@ -73,21 +73,21 @@ Durch die Nutzung dieser Anwendung werden Daten (wie Audio-Chunks und Sender-Vor
 Du kannst die verfügbaren RADIO BOB!-Streams direkt im Konstruktor der `App`-Klasse innerhalb des Scripts anpassen. Natürlich kannst du auch Sender nutzen, die nicht von **RADIO BOB!** stammen.
 
 ```javascript
-this.livestations = {
-    { name: "BOB! & Best of Rock", url: "dynamic" }, 
-    { name: "BOB! & Best of Rock AAC", url: "dynamic_aac" },
+this.livestations = [
+    { name: "BOB! & Best of Rock", url: "dynamic_one" },
+    { name: "BOB! & Best of Rock AAC", url: "dynamic_two" },
     { name: "RADIO BOB!", url: "https://streams.radiobob.de/bob-national/mp3-128/streams.radiobob.de" },
-    { name: "RADIO BOB! AAC", url: "https://streams.radiobob.de/bob-national/aac-64/streams.radiobob.de" },
-};
+    { name: "RADIO BOB! AAC", url: "https://streams.radiobob.de/bob-national/aac-64/streams.radiobob.de" }
+];
 ```
 
 Die ersten beiden Einträge (`dynamic`, `dynamic_aac`) entsprechen den unten aufgeführten dynamischen URLs (`t1`, `t2`, `t3`, `t4`). Die Software wechselt automatisch zu den Minuten **:03, :27, :33 und :57** jeder Stunde zwischen den Streams um Werbung und Nachrichten zu umgehen. Falls du diese Umschaltlogik nicht benötigst, kannst du die beiden Zeilen löschen. Die Umschaltlogik kannst, musst du jedoch nicht entfernen.
 
 ```javascript
-this.stations = {
-            { name: "RADIO BOB!", url: "https://streams.radiobob.de/bob-national/mp3-128/streams.radiobob.de" },
-            { name: "RADIO BOB! Best of Rock", url: "https://streams.radiobob.de/bob-bestofrock/mp3-128/streams.radiobob.de" },
-};
+this.stations = [
+    { name: "RADIO BOB!", url: "https://streams.radiobob.de/bob-national/mp3-128/streams.radiobob.de" },
+    { name: "RADIO BOB! Best of Rock", url: "https://streams.radiobob.de/bob-bestofrock/mp3-128/streams.radiobob.de" }
+];
 ```
 
 Hier werden die Radio-Stationen aufgeführt, die aufgenommen werden sollen. Die Liste kann von den Live-Sendern abweichen.
@@ -96,14 +96,14 @@ Hier werden die Radio-Stationen aufgeführt, die aufgenommen werden sollen. Die 
 
 ```javascript
 this.dynamicUrls = {
-	dynamic: {
-		primary: "https://streams.radiobob.de/bob-national/mp3-128/streams.radiobob.de",
-		secondary: "https://streams.radiobob.de/bob-bestofrock/mp3-128/streams.radiobob.de"
-	},
-	dynamic_aac: {
-		primary: "https://streams.radiobob.de/bob-national/aac-64/streams.radiobob.de",
-		secondary: "https://streams.radiobob.de/bob-bestofrock/aac-64/mediaplayer"
-	}
+    dynamic_one: {
+        primary: "https://streams.radiobob.de/bob-national/mp3-128/streams.radiobob.de",
+        secondary: "https://streams.radiobob.de/bob-bestofrock/mp3-128/streams.radiobob.de"
+    },
+    dynamic_two: {
+        primary: "https://streams.radiobob.de/bob-national/aac-64/streams.radiobob.de",
+        secondary: "https://streams.radiobob.de/bob-bestofrock/aac-64/mediaplayer"
+    }
 };
 ```
 Dynamische URLs für den automatischen Wechsel zu den Minuten :03, :27, :33 und :57 jeder Stunde.
