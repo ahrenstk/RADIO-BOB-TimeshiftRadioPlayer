@@ -1,34 +1,29 @@
-<!-- ---------------------------------------------------------------------------
-
-MIT License
-
-Copyright (c) 2026 Heinz Ahrens https://github.com/ahrenstk/TimeshiftRadioPlayer
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
------------------------------------------------------------------------------ -->
-
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en" translate="no" class="notranslate">
+<!--===========================================================================
+    MIT LICENSE TERMS
+    Copyright (c) 2026 Heinz Ahrens https://github.com/ahrenstk/TimeshiftRadioPlayer
+    
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+    =========================================================================== -->
+    
 	<head>
 	    <meta charset="UTF-8">
-	    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+	    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 	    <title>Radio</title>
 	    <link rel="manifest" href="manifest.json">
 	    <meta name="theme-color" content="#0e0e0e">
@@ -74,6 +69,7 @@ SOFTWARE.
 			    overscroll-behavior-y: contain;
 			    overflow: hidden;
 			    padding: env(safe-area-inset-top, 1.5em) env(safe-area-inset-right, 1.2em) env(safe-area-inset-bottom, 1.5em) env(safe-area-inset-left, 1.2em);
+			    touch-action: manipulation;
 			    -webkit-tap-highlight-color: transparent;
 			}
 			.app-footer {
@@ -167,6 +163,9 @@ SOFTWARE.
 			    text-align: center;
 			    text-align-last: center;
 			    appearance: none;
+			    -webkit-appearance: none;
+                -moz-appearance: none;
+                appearance: none;
 			    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' width='1em' height='1em'><text x='0' y='12' fill='%23cbd5e1' font-size='14'>▾</text></svg>");
 			    background-repeat: no-repeat;
 			    background-position: right 1.2em center;
@@ -176,7 +175,6 @@ SOFTWARE.
 			.station-select.live-select {
 			    border-color: var(--clr-light);
 			    background-color: var(--bg-input);
-			    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14'><text x='0' y='12' fill='%23cbd5e1' font-size='14'>▾</text></svg>");
 			}
 			.station-select option {
 			    background: var(--bg-input);
@@ -965,7 +963,7 @@ SOFTWARE.
 			            }
 			        };
 
-								        
+			        
 			        this.state = {
 				        bitrate: 160000,
 				        streamUrl: '',
